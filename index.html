@@ -27,17 +27,16 @@
   .btn{appearance:none;border:0;border-radius:12px;padding:8px 12px;background:rgba(255,255,255,.12);
        color:var(--fg);font-weight:800;cursor:pointer;backdrop-filter:blur(3px)}
   .btn:active{transform:scale(.98)}
-  #hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);opacity:.75;font-size:12px;z-index:60;pointer-events:none}
 
   /* Cockpit lines (EMPTY: Removed) */
   #cockpit{position:absolute;inset:0;pointer-events:none;z-index:40}
 
-  /* Radar Map Styling (FROM spacetron27.html) */
-  #radarWrap{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:6px;align-items:center}
-  #radarCanvas{width:140px;height:140px;border-radius:10px;background:rgba(0,0,0,.5);
+  /* Radar Map Styling - ADJUSTED FOR SIZE, POSITION, AND TRANSPARENCY */
+  #radarWrap{position:absolute;left:50%;bottom:10px; /* Moved down */
+              transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:6px;align-items:center}
+  #radarCanvas{width:120px;height:120px; /* Smaller size */
+               border-radius:10px;background:rgba(0,0,0,.35); /* More transparent background */
                border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(3px)}
-  #radarToolbar{display:flex;gap:6px;justify-content:center}
-  #btnRadar{font-size:12px;padding:6px 10px}
 
   /* Overlays */
   .overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);z-index:9999}
@@ -103,13 +102,8 @@
   </div>
 
   <div id="radarWrap">
-    <canvas id="radarCanvas" width="140" height="140"></canvas>
-    <div id="radarToolbar">
-      <button id="btnRadar" class="btn">Radar: S</button>
-    </div>
+    <canvas id="radarCanvas" width="120" height="120"></canvas>
   </div>
-  <div id="hint">TURN: ←/→ or A/D • Boost: Shift or BOOST button</div>
-
   <div id="cockpit">
   </div>
 
@@ -178,13 +172,12 @@ const btnRight=document.getElementById('btnRight');
 const btnBoost=document.getElementById('btnBoost');
 const banner=document.getElementById('banner');
 
-// Radar DOM elements (FROM spacetron27.html)
+// Radar DOM elements 
 const radarCanvas = document.getElementById('radarCanvas');
 const radarCtx = radarCanvas.getContext('2d');
-const btnRadar = document.getElementById('btnRadar');
 
 
-/* ===== Three.js setup (unchanged) ===== */
+/* ===== Three.js setup (Camera Rig Adjusted) ===== */
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -198,6 +191,7 @@ const world=new THREE.Group(); scene.add(world);
 // FIXED TOP-DOWN CAMERA
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,4000);
 const camRig=new THREE.Group(); scene.add(camRig); camRig.add(camera);
+camRig.position.z = 30; // <-- Adjusted further back to reveal the lower 8th
 camera.position.set(0,18,26); 
 camera.rotation.x = -0.6; 
 
@@ -631,19 +625,14 @@ function freeDistance(pos, dir, maxDist, owner){
   return maxDist;
 }
 
-/* ===== Radar Drawing Logic (FROM spacetron27.html, with Z-axis correction) ===== */
-const RADAR = { sizeIndex: 0, sizes: [140, 160, 200], maxSeg: 5000 };
-btnRadar.addEventListener('click', ()=>{
-  RADAR.sizeIndex = (RADAR.sizeIndex+1)%RADAR.sizes.length;
-  const s = RADAR.sizes[RADAR.sizeIndex];
-  radarCanvas.width = radarCanvas.height = s;
-  radarCanvas.style.width = radarCanvas.style.height = s+'px';
-  btnRadar.textContent = 'Radar: ' + (['S','M','L'][RADAR.sizeIndex]);
-});
+/* ===== Radar Drawing Logic (Adjusted for Size and Transparency) ===== */
+const RADAR = { sizeIndex: 0, sizes: [120, 160, 200], maxSeg: 5000 };
+
 function drawRadar(){
   const s = radarCanvas.width, ctx = radarCtx;
   ctx.clearRect(0,0,s,s);
-  ctx.fillStyle = 'rgba(5,10,18,0.85)'; ctx.fillRect(0,0,s,s);
+  // Adjusted for transparency
+  ctx.fillStyle = 'rgba(5,10,18,0.6)'; ctx.fillRect(0,0,s,s); 
   
   // Draw grid
   ctx.save(); ctx.globalAlpha = 0.35; ctx.strokeStyle = '#00e0ff'; ctx.lineWidth = 1;
@@ -699,7 +688,7 @@ function drawRadar(){
     ctx.fillStyle = color; ctx.strokeStyle = 'white'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(x,z,5,0,Math.PI*2); ctx.fill(); ctx.stroke();
     const tipX = WX(ent.pos.x + ent.dir.x*4);
-    const tipZ = WZ(ent.pos.z + ent.dir.z*4); // Note: Z direction is NO LONGER inverted in WZ function
+    const tipZ = WZ(ent.pos.z + ent.dir.z*4); 
     ctx.strokeStyle = color; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x,z); ctx.lineTo(tipX,tipZ); ctx.stroke();
   }
@@ -713,7 +702,7 @@ function updateShipVisual(ent){
   if(ent.dir.x===1)      ent.ship.rotation.y = Math.PI;
   else if(ent.dir.x===-1)ent.ship.rotation.y = 0;
   else if(ent.dir.z===1) ent.ship.rotation.y = -Math.PI/2;
-  else if(ent.dir.z===-1)ent.ship.rotation.y = Math.PI/2;
+  else if(ent.dir.z===1)ent.ship.rotation.y = Math.PI/2;
 }
 
 function clearWalls(){
@@ -839,7 +828,7 @@ requestAnimationFrame(function tick(now){
   }
 
   renderer.render(scene,camera);
-  drawRadar(); // Draw the new radar map every frame!
+  drawRadar(); 
   requestAnimationFrame(tick);
 });
 
